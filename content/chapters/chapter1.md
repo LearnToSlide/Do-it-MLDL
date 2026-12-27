@@ -1,6 +1,6 @@
 ---
 title: 올리는 방법
-order: 0
+order: 0.1
 authors: 이창권
 draft: false
 sections:
