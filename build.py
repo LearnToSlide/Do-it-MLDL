@@ -13,15 +13,30 @@ import tempfile
 import unicodedata
 from html import escape
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import yaml
 from markdown_it import MarkdownIt
 from pptx import Presentation
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / '_site'
-MARKDOWN = MarkdownIt('commonmark').enable(['table', 'strikethrough'])
+
+
+def color_code(code, language, _attrs=None):
+    """코드에 색을 입힌다. 모르는 언어면 색 없이 보여 준다."""
+    try:
+        lexer = get_lexer_by_name(language or 'text')
+    except ClassNotFound:
+        lexer = get_lexer_by_name('text')
+    return f'<pre>{highlight(code, lexer, HtmlFormatter(nowrap=True, noclasses=True))}</pre>'
+
+
+MARKDOWN = MarkdownIt('commonmark', {'highlight': color_code}).enable(['table', 'strikethrough'])
 
 
 def warn(message):
@@ -32,6 +47,8 @@ def warn(message):
 def find_upload(url):
     """'/files/ppt/a.pptx' 같은 주소를 저장소 안의 실제 파일로 바꾼다."""
     path = (ROOT / str(url or '').lstrip('/')).resolve()
+    if '%' in path.name and not path.exists():
+        path = path.with_name(unquote(path.name))
     if not path.is_relative_to(ROOT / 'files'):
         return None
     if path.is_file():
@@ -57,10 +74,43 @@ def render_text(section, base):
     return f'<div class="prose">{html}</div>'
 
 
+def render_code(section):
+    title = f'<h2>{escape(section["title"])}</h2>' if section.get('title') else ''
+    code = str(section.get('code') or '').strip('\n')
+    return f'<div class="prose">{title}{color_code(code, section.get("language"))}</div>'
+
+
+def file_size(path):
+    size = path.stat().st_size
+    return f'{size / 1024 / 1024:.1f}MB' if size >= 1024 * 1024 else f'{max(1, round(size / 1024))}KB'
+
+
+def download_link(source, base, text):
+    href = base + quote(source.relative_to(ROOT).as_posix())
+    name = unicodedata.normalize('NFC', source.name)
+    return f'<a href="{href}" download="{escape(name, quote=True)}">{text}</a> ({escape(name)}, {file_size(source)})'
+
+
+def render_notebook(section, base):
+    source = find_upload(section.get('file'))
+    if not source:
+        warn(f"실습 파일을 찾지 못했습니다: {section.get('file')}")
+        return notice('실습 파일을 찾지 못했습니다.')
+    title = escape(section.get('title') or '실습 파일')
+    links = f'<p>{download_link(source, base, "실습 파일 내려받기")}</p>'
+    repository = os.environ.get('GITHUB_REPOSITORY')
+    if repository:
+        path = quote(f"{repository}/blob/{os.environ.get('GITHUB_REF_NAME', 'main')}/{source.relative_to(ROOT).as_posix()}")
+        links += f'<p><a href="https://colab.research.google.com/github/{path}" target="_blank" rel="noopener">Colab에서 열기</a></p>'
+    return f'<section class="notebook"><h2>{title}</h2>{links}</section>'
+
+
 def render_ppt(section, base):
+    source = find_upload(section.get('file'))
+    download = f'<p>{download_link(source, base, "PPT 내려받기")}</p>' if source else ''
     slides = section.get('slides') or []
     if not slides:
-        return notice('PPT를 변환하지 못했습니다. PowerPoint에서 pptx 파일로 다시 저장해 올려 주세요.')
+        return download + notice('PPT를 변환하지 못했습니다. PowerPoint에서 pptx 파일로 다시 저장해 올려 주세요.')
     parts = []
     for number, slide in enumerate(slides, 1):
         image = find_upload(slide.get('image'))
@@ -71,7 +121,7 @@ def render_ppt(section, base):
             picture = f'<img src="{src}" alt="{alt}" loading="lazy">'
         text = render_text({'body': slide.get('text')}, base) if slide.get('text') else ''
         parts.append(f'<figure class="slide">{picture}<figcaption>{text}</figcaption></figure>')
-    return ''.join(parts)
+    return download + ''.join(parts)
 
 
 def render_animation(section, base):
@@ -93,6 +143,10 @@ def render_sections(chapter, base):
             parts.append(render_text(section, base))
         elif kind == 'ppt':
             parts.append(render_ppt(section, base))
+        elif kind == 'code':
+            parts.append(render_code(section))
+        elif kind == 'notebook':
+            parts.append(render_notebook(section, base))
         elif kind == 'animation':
             parts.append(render_animation(section, base))
     return ''.join(parts) or notice('아직 내용이 없습니다.')
@@ -285,7 +339,7 @@ def main():
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
-    for name in ('images', 'animations', 'slides'):
+    for name in ('images', 'animations', 'slides', 'ppt', 'notebooks'):
         if (ROOT / 'files' / name).is_dir():
             shutil.copytree(ROOT / 'files' / name, OUT / 'files' / name)
     shutil.copy(ROOT / 'theme' / 'style.css', OUT)
