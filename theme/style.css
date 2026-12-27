@@ -28,7 +28,13 @@ h1 { margin: 0 0 24px; font-size: 32px; }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; }
 .prose th, .prose td { padding: 6px 12px; border: 1px solid var(--line); }
 .prose pre { overflow-x: auto; padding: 16px; border-radius: 8px; background: #f3f5f7; line-height: 1.5; }
-.slide, .animation { margin: 40px 0; }
+/* Item 사이 간격은 아래 두 숫자(줄 위 간격, 줄 아래 간격)로 조절한다. */
+.item + .item { margin-top: 56px; padding-top: 56px; border-top: 1px solid var(--line); }
+.item > * > :first-child { margin-top: 0; }
+.item > * > :last-child { margin-bottom: 0; }
+.animation { margin: 0; }
+.slide { margin: 40px 0; }
+.item > .slide:last-child { margin-bottom: 0; }
 .slide img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
 .slide figcaption { padding-top: 14px; }
 .slide figcaption p { margin: 0 0 10px; }
@@ -43,5 +49,6 @@ h1 { margin: 0 0 24px; font-size: 32px; }
   .side { position: static; max-height: none; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .side summary { display: list-item; padding: 6px 0; cursor: pointer; font-weight: 700; }
   h1 { font-size: 26px; }
+  .item + .item { margin-top: 40px; padding-top: 40px; }
   .page { padding: 32px 16px 64px; }
 }

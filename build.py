@@ -169,23 +169,26 @@ def render_animation(section, base):
             f'<iframe src="{src}" title="{title}" sandbox="allow-scripts" loading="lazy"></iframe></figure>')
 
 
+def render_section(section, base):
+    kind = section.get('_block')
+    if kind == 'text':
+        return render_text(section, base)
+    if kind == 'ppt':
+        return render_ppt(section, base)
+    if kind == 'code':
+        return render_code(section)
+    if kind == 'notebook':
+        return render_notebook(section, base)
+    if kind == 'data':
+        return render_data(section, base)
+    if kind == 'animation':
+        return render_animation(section, base)
+    return ''
+
+
 def render_sections(chapter, base):
-    parts = []
-    for section in chapter['sections']:
-        kind = section.get('_block')
-        if kind == 'text':
-            parts.append(render_text(section, base))
-        elif kind == 'ppt':
-            parts.append(render_ppt(section, base))
-        elif kind == 'code':
-            parts.append(render_code(section))
-        elif kind == 'notebook':
-            parts.append(render_notebook(section, base))
-        elif kind == 'data':
-            parts.append(render_data(section, base))
-        elif kind == 'animation':
-            parts.append(render_animation(section, base))
-    return ''.join(parts) or notice('아직 내용이 없습니다.')
+    parts = [render_section(section, base) for section in chapter['sections']]
+    return ''.join(f'<div class="item">{part}</div>' for part in parts if part) or notice('아직 내용이 없습니다.')
 
 
 # ── PPT를 슬라이드별 그림과 설명 칸으로 바꾸기 ───────────────
