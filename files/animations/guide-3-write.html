@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3단계. 슬라이드마다 설명 쓰기</title>
+<!--
+[AI에게: 이 파일을 고치는 규칙]
+1. "장면 시작"과 "장면 끝" 사이만 새로 쓴다. 나머지(재생기, 디자인, 도우미 함수)는 그대로 둔다.
+2. 완성된 HTML 파일 전체를 준다. 외부 라이브러리, 외부 이미지, 인터넷 연결을 쓰지 않는다.
+3. draw(ctx, t)는 시각 t(초)만 보고 그 순간의 화면 전체를 그린다.
+   이전 화면을 기억하는 변수, Math.random(), 타이머를 쓰지 않는다. 시간 막대를 어디로 옮겨도 맞게 보여야 한다.
+4. 화면 크기는 항상 가로 800, 세로 450이다. 모든 것을 가장자리에서 24 이상 안쪽에 둔다.
+5. 화면 속 글자는 짧은 이름표만, 크기는 26 이상. 설명 문장은 captions에 적는다.
+6. 글 상자와 화살표만 움직이지 말고, 개념을 보여 주는 구체적인 물건을 그린다.
+7. 숫자와 결과는 손으로 적지 말고 코드로 계산한다.
+8. 색은 C에 있는 것만 쓴다. C.focus(노랑)는 지금 봐야 할 곳에만 쓴다.
+9. 마지막 2초는 결과를 보여 주며 멈춰 있는다.
+-->
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #1f2933; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  main { max-width: 800px; margin: 0 auto; padding: 8px; }
+  canvas { display: block; width: 100%; aspect-ratio: 800 / 450; background: #f3f5f7; border-radius: 8px; }
+  .controls { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  button { min-width: 84px; min-height: 44px; border: 0; border-radius: 6px; background: #1d5fa8; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+  input { flex: 1; min-width: 0; height: 44px; accent-color: #1d5fa8; }
+  output { min-width: 6.5em; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #caption { margin: 0; min-height: 3.2em; font-size: 17px; line-height: 1.6; word-break: keep-all; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="stage" role="img"></canvas>
+  <div class="controls">
+    <button id="play" type="button">재생</button>
+    <input id="time" type="range" min="0" step="0.01" value="0" aria-label="재생 위치">
+    <output id="clock"></output>
+  </div>
+  <p id="caption"></p>
+</main>
+<script>
+// ── 색과 도우미 함수 (고치지 않음) ─────────────────────────
+const C = { ink: '#1f2933', soft: '#9aa7b4', paper: '#ffffff', main: '#1d5fa8', second: '#12806f', warn: '#c2412d', focus: '#f2b705' }
+const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif'
+const lerp = (a, b, p) => a + (b - a) * p
+// 시각 t가 a초에서 b초로 갈 때 0에서 1로 부드럽게 변하는 값
+const progress = (t, a, b) => { const p = Math.min(1, Math.max(0, (t - a) / (b - a))); return p * p * (3 - 2 * p) }
+function roundBox(ctx, x, y, w, h, fill, stroke, line = 3) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10)
+  if (fill) { ctx.fillStyle = fill; ctx.fill() }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = line; ctx.stroke() }
+}
+function label(ctx, text, x, y, size = 28, color = C.ink, align = 'center') {
+  ctx.font = `600 ${size}px ${FONT}`; ctx.fillStyle = color
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y)
+}
+
+// ════════════ 장면 시작: 여기부터 새로 쓴다 ════════════
+// 실제 Pages CMS 화면을 단순하게 그리는 도구
+const GRAY = '#e9edf1', LINE = '#cfd7df'
+const during = (t, a, b) => t >= a && t < b
+const typed = (text, t, a, b) => text.slice(0, Math.round(text.length * Math.min(1, Math.max(0, (t - a) / (b - a)))))
+
+function browser(ctx, address) {
+  roundBox(ctx, 24, 18, 752, 414, C.paper, LINE, 2)
+  ctx.save(); ctx.beginPath(); ctx.roundRect(24, 18, 752, 414, 10); ctx.clip()
+  ctx.fillStyle = GRAY; ctx.fillRect(24, 18, 752, 44); ctx.restore()
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(46 + i * 20, 40, 6, 0, 7); ctx.fillStyle = C.soft; ctx.fill() }
+  label(ctx, address, 116, 41, 26, C.ink, 'left')
+}
+function button(ctx, x, y, w, h, text, { dark = false, hot = false, size = 26 } = {}) {
+  roundBox(ctx, x, y, w, h, dark ? C.ink : C.paper, hot ? C.focus : dark ? C.ink : LINE, hot ? 7 : 2)
+  label(ctx, text, x + w / 2, y + h / 2 + 1, size, dark ? C.paper : C.ink)
+}
+function input(ctx, x, y, w, h, text, { hot = false, caret = false } = {}) {
+  roundBox(ctx, x, y, w, h, C.paper, hot ? C.focus : LINE, hot ? 7 : 2)
+  label(ctx, text, x + 16, y + h / 2 + 1, 26, C.ink, 'left')
+  if (caret) { ctx.fillStyle = C.main; ctx.fillRect(x + 19 + ctx.measureText(text).width, y + 10, 3, h - 20) }
+}
+function sidebar(ctx, hot) {
+  ctx.fillStyle = '#f5f7f9'; ctx.fillRect(25, 62, 206, 369)
+  roundBox(ctx, 34, 84, 188, 50, GRAY, hot ? C.focus : null, 7)
+  label(ctx, '장', 52, 110, 28, C.ink, 'left')
+  label(ctx, '책 제목과 소개', 52, 166, 26, C.soft, 'left')
+}
+function pptIcon(ctx, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+  roundBox(ctx, 0, 0, 84, 104, C.paper, C.warn, 5)
+  roundBox(ctx, 12, 34, 60, 42, C.warn); label(ctx, 'PPT', 42, 56, 26, C.paper)
+  ctx.restore()
+}
+// 슬라이드 그림: 1은 시그모이드 곡선, 2는 두 묶음으로 나뉜 점, 3은 막대그래프
+function slidePicture(ctx, n, x, y, w) {
+  const h = w * 9 / 16, s = w / 160
+  roundBox(ctx, x, y, w, h, C.paper, C.main, 3)
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+  ctx.fillStyle = C.ink; ctx.fillRect(14, 12, 70, 8)
+  ctx.strokeStyle = C.soft; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(24, 28); ctx.lineTo(24, 80); ctx.lineTo(144, 80); ctx.stroke()
+  if (n === 1) {
+    ctx.strokeStyle = C.main; ctx.lineWidth = 4; ctx.beginPath()
+    for (let i = 0; i <= 40; i++) ctx.lineTo(28 + i * 2.8, 76 - 44 / (1 + Math.exp(-(i - 20) / 3.2)))
+    ctx.stroke()
+  } else if (n === 2) {
+    for (const [px, py, c] of [[40, 66, C.main], [52, 58, C.main], [46, 74, C.main], [62, 70, C.main], [104, 40, C.warn], [118, 48, C.warn], [126, 36, C.warn], [110, 54, C.warn]]) {
+      ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fillStyle = c; ctx.fill()
+    }
+    ctx.strokeStyle = C.second; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(66, 32); ctx.lineTo(102, 78); ctx.stroke()
+  } else {
+    [22, 34, 44].forEach((bar, i) => { ctx.fillStyle = C.second; ctx.fillRect(42 + i * 34, 78 - bar, 20, bar) })
+  }
+  ctx.restore()
+}
+function check(ctx, x, y, r) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = C.second; ctx.fill()
+  ctx.strokeStyle = C.paper; ctx.lineWidth = r / 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(x - r * .42, y + r * .05); ctx.lineTo(x - r * .1, y + r * .38); ctx.lineTo(x + r * .45, y - r * .32); ctx.stroke()
+}
+// 마우스: 각 지점에 at초에 도착해 누른다
+const hotFor = (t, at) => t > at - 1.3 && t < at + 0.45
+function mouse(ctx, t, stops) {
+  let x = 640, y = 400
+  for (const s of stops) { const p = progress(t, s.at - 1.1, s.at - 0.15); x = lerp(x, s.x, p); y = lerp(y, s.y, p) }
+  for (const s of stops) if (!s.quiet && during(t, s.at, s.at + 0.45)) {
+    ctx.beginPath(); ctx.arc(s.x, s.y, 12 + 50 * (t - s.at), 0, 7); ctx.strokeStyle = C.focus; ctx.lineWidth = 6; ctx.stroke()
+  }
+  ctx.save(); ctx.translate(x, y); ctx.beginPath()
+  for (const [px, py] of [[0, 0], [0, 30], [7, 24], [12, 35], [18, 32], [13, 22], [22, 21]]) ctx.lineTo(px, py)
+  ctx.closePath(); ctx.fillStyle = C.ink; ctx.strokeStyle = C.paper; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill(); ctx.restore()
+}
+
+const TEXT = ['값을 0과 1 사이로 바꿉니다.', '선 하나로 두 묶음을 나눕니다.']
+const T = { menu: 2.6, f5: 5, edit: 9, one: 12, two: 17.4, save: 22.4, site: 24.6, end: 34 }
+const STOPS = [
+  { at: T.menu, x: 120, y: 116 }, { at: T.edit, x: 730, y: 334 }, { at: T.one, x: 716, y: 226 },
+  { at: T.two, x: 716, y: 370 }, { at: T.save, x: 738, y: 112 },
+]
+const SCENE = {
+  title: '3단계. 슬라이드마다 설명 쓰기',
+  duration: T.end,
+  captions: [
+    { at: 0, text: '1. Pages CMS에서 왼쪽 "장"을 다시 누르고, 키보드의 F5로 새로고침합니다.' },
+    { at: T.f5 + 1.6, text: '2. 방금 만든 장의 "Edit"를 누릅니다.' },
+    { at: T.edit + .5, text: '3. 슬라이드 그림마다 설명 칸이 생겼습니다. 그림을 보면서 설명을 씁니다.' },
+    { at: T.save - 1.4, text: '다 쓰면 "Save"를 눌러 저장합니다.' },
+    { at: T.site, text: '몇 분 뒤 사이트에 슬라이드, 설명, 슬라이드, 설명 순서로 나옵니다.' },
+  ],
+  draw(ctx, t) {
+    if (t >= T.site) return this.site(ctx, t)
+    browser(ctx, 'Pages CMS')
+    if (t < T.edit + .45) {
+      sidebar(ctx, hotFor(t, T.menu))
+      if (t <= T.menu + .3) label(ctx, '3장을 저장한 화면', 258, 114, 28, C.soft, 'left')
+      const reload = during(t, T.f5 + .1, T.f5 + .7)
+      if (t > T.menu + .3 && !reload) {
+        label(ctx, '장', 258, 114, 32, C.ink, 'left')
+        ;['1    머신러닝 시작하기', '2    선형 회귀', '3    로지스틱 회귀'].forEach((row, i) => {
+          const y = 160 + i * 66, hot = i === 2 && t > T.f5 + 1.6
+          roundBox(ctx, 258, y, 498, 56, hot ? '#fff6d8' : C.paper, LINE, 2)
+          label(ctx, row, 280, y + 29, 26, C.ink, 'left')
+          button(ctx, 664, y + 6, 82, 44, 'Edit', { hot: i === 2 && hotFor(t, T.edit) })
+        })
+      }
+      if (during(t, T.f5 - 1.2, T.f5 + 1.3)) {
+        const press = during(t, T.f5, T.f5 + .3) ? 6 : 0
+        roundBox(ctx, 440, 366, 110, 60, C.soft); roundBox(ctx, 440, 356 + press, 110, 60, C.ink, C.focus, 6)
+        label(ctx, 'F5', 495, 387 + press, 30, C.paper)
+      }
+    } else {
+      label(ctx, '슬라이드별 설명', 48, 101, 30, C.ink, 'left')
+      button(ctx, 636, 74, 120, 52, 'Save', { dark: true, hot: hotFor(t, T.save) })
+      ;[T.one, T.two].forEach((at, i) => {
+        const y = 140 + i * 144, a = at + .4, b = at + 3.4
+        roundBox(ctx, 40, y, 720, 134, '#f8fafb', LINE, 2)
+        slidePicture(ctx, i + 1, 56, y + 12, 196)
+        label(ctx, `슬라이드 ${i + 1}  설명`, 276, y + 28, 26, C.soft, 'left')
+        input(ctx, 272, y + 50, 474, 66, typed(TEXT[i], t, a, b), { hot: during(t, at - 1.2, b), caret: during(t, at, b) })
+      })
+    }
+    if (t < T.save + .8 && !during(t, T.f5 - 1.2, T.f5 + 1.3)) mouse(ctx, t, STOPS)
+    if (t > T.save + .5) { roundBox(ctx, 478, 74, 146, 52, C.second); label(ctx, '저장됨', 566, 101, 26, C.paper); check(ctx, 506, 100, 15) }
+  },
+  site(ctx, t) {
+    browser(ctx, '우리 책 사이트')
+    const parts = [[1, 72], [0, 210], [2, 244], [0, 382]]
+    parts.forEach(([slide, y], i) => {
+      ctx.globalAlpha = progress(t, T.site + .4 + i * 1.3, T.site + 1.2 + i * 1.3)
+      if (slide) slidePicture(ctx, slide, 250, y, 210)
+      else label(ctx, TEXT[i >> 1], 250, y + 1, 26, C.ink, 'left')
+      ctx.globalAlpha = 1
+    })
+  },
+}
+// ════════════ 장면 끝: 여기까지 새로 쓴다 ════════════
+
+// ── 재생기 (고치지 않음) ─────────────────────────────────
+const $ = id => document.getElementById(id)
+const canvas = $('stage'), ctx = canvas.getContext('2d')
+let now = 0, playing = false, last = 0
+document.title = SCENE.title
+canvas.setAttribute('aria-label', SCENE.title)
+$('time').max = SCENE.duration
+
+function render() {
+  const scale = canvas.width / 800
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  ctx.clearRect(0, 0, 800, 450)
+  ctx.save()
+  try { SCENE.draw(ctx, now) } catch (e) { playing = false; ctx.restore(); ctx.save(); label(ctx, '장면 오류: ' + e.message, 400, 225, 26, C.warn) }
+  ctx.restore()
+  const text = SCENE.captions.filter(c => c.at <= now).at(-1)?.text ?? ''
+  if ($('caption').textContent !== text) $('caption').textContent = text
+  $('time').value = now
+  $('clock').textContent = `${now.toFixed(0)} / ${SCENE.duration.toFixed(0)}초`
+  $('play').textContent = playing ? '멈춤' : now >= SCENE.duration ? '다시 보기' : '재생'
+}
+function tick(ms) {
+  if (!playing) return
+  now = Math.min(SCENE.duration, now + Math.min(0.1, (ms - last) / 1000)); last = ms
+  if (now >= SCENE.duration) playing = false
+  render()
+  if (playing) requestAnimationFrame(tick)
+}
+$('play').onclick = () => {
+  playing = !playing
+  if (playing) { if (now >= SCENE.duration) now = 0; last = performance.now(); requestAnimationFrame(tick) }
+  render()
+}
+$('time').oninput = e => { playing = false; now = Number(e.target.value); render() }
+new ResizeObserver(() => {
+  canvas.width = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1))
+  canvas.height = Math.round(canvas.width * 450 / 800)
+  render()
+}).observe(canvas)
+// 책 페이지 안에 들어갔을 때 필요한 높이를 알려 준다
+new ResizeObserver(() => parent.postMessage({ animationHeight: document.querySelector('main').offsetHeight }, '*')).observe(document.querySelector('main'))
+</script>
+</body>
+</html>
