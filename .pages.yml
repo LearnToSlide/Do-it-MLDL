@@ -4,14 +4,21 @@ media:
     input: files/images
     output: /files/images
     categories: [image]
-    rename: safe
+    rename: random
     maxsize: 5MB
   - name: ppt
     label: PPT 파일
     input: files/ppt
     output: /files/ppt
     extensions: [pptx]
-    rename: safe
+    rename: false
+    maxsize: 20MB
+  - name: notebooks
+    label: 실습 파일
+    input: files/notebooks
+    output: /files/notebooks
+    extensions: [ipynb]
+    rename: false
     maxsize: 20MB
   - name: slides
     label: 슬라이드 그림 (자동 생성)
@@ -23,7 +30,7 @@ media:
     input: files/animations
     output: /files/animations
     extensions: [html]
-    rename: safe
+    rename: false
     maxsize: 2MB
 
 components:
@@ -47,7 +54,7 @@ components:
     default: false
   chapter_sections:
     label: 내용
-    description: PPT, 글, 애니메이션을 원하는 순서로 추가합니다.
+    description: PPT, 글, 코드, 실습 파일, 애니메이션을 원하는 순서로 추가합니다.
     type: block
     list: true
     blocks:
@@ -87,6 +94,40 @@ components:
             label: 글
             type: rich-text
             options: { media: images }
+      - name: code
+        label: 코드
+        fields:
+          - name: title
+            label: 코드 제목 (없어도 됨)
+            type: string
+          - name: language
+            label: 언어
+            type: select
+            default: python
+            options:
+              values:
+                - { value: python, label: Python }
+                - { value: text, label: 실행 결과 (색 없음) }
+                - { value: bash, label: 터미널 명령 }
+                - { value: sql, label: SQL }
+                - { value: javascript, label: JavaScript }
+                - { value: html, label: HTML }
+          - name: code
+            label: 코드
+            type: code
+            required: true
+      - name: notebook
+        label: 실습 파일 (ipynb)
+        fields:
+          - name: file
+            label: 실습 파일
+            description: ipynb 파일을 올립니다. 사이트에 내려받기와 Colab에서 열기 링크가 생깁니다.
+            type: file
+            required: true
+            options: { media: notebooks }
+          - name: title
+            label: 실습 제목
+            type: string
       - name: animation
         label: 애니메이션
         fields:
@@ -106,6 +147,7 @@ content:
     label: 장
     type: collection
     path: content/chapters
+    subfolders: false
     filename: 'chapter{order}.md'
     create: { label: 새 장 추가 }
     view:
