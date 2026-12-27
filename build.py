@@ -249,6 +249,7 @@ def load_chapters():
         chapters.append({
             'slug': path.stem, 'title': str(data.get('title') or path.stem),
             'order': order if isinstance(order, (int, float)) else 9999,
+            'authors': str(data.get('authors') or '').strip(),
             'sections': data.get('sections') or [],
         })
     return sorted(chapters, key=lambda c: (c['order'], c['slug']))
@@ -256,6 +257,10 @@ def load_chapters():
 
 def number_label(chapter):
     return '' if chapter['order'] == 9999 else f"{chapter['order']:g}장"
+
+
+def chapter_authors(chapter):
+    return f'<p class="authors">작성: {escape(chapter["authors"])}</p>' if chapter['authors'] else ''
 
 
 def chapter_links(chapters, base, current=None):
@@ -304,7 +309,7 @@ def main():
         body = (
             f'<div class="reader"><details class="side" open><summary>목차</summary>'
             f'<nav aria-label="목차">{chapter_links(chapters, base, chapter)}</nav></details>'
-            f'<main><p class="number">{number_label(chapter)}</p><h1>{escape(chapter["title"])}</h1>'
+            f'<main><p class="number">{number_label(chapter)}</p><h1>{escape(chapter["title"])}</h1>{chapter_authors(chapter)}'
             f'{render_sections(chapter, base)}<nav class="pager" aria-label="이전 장과 다음 장">{"".join(links)}</nav></main></div>')
         write_page(chapter['slug'], f'{chapter["title"]} | {title}', base, title, body)
     print('완성: _site')
