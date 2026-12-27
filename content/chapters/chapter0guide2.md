@@ -150,7 +150,7 @@ sections:
 
 
       1. [애니메이션
-      틀](https://github.com/LearnToSlide/Do-it-MLDL/blob/main/animation-template.html)을
+      틀](https://github.com/LearnToSlide/Do-it-MLDL/blob/main/site/animation-template.html)을
       열고, 오른쪽 위의 내려받기 버튼(Download raw file)을 눌러요.
 
       2. Claude나 ChatGPT 같은 AI에 그 파일을 올리고, 아래 요청 글의 빈칸을 채워서 함께 보내요.
