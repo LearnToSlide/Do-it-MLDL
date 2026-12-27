@@ -76,7 +76,7 @@ def render_text(section, base):
 
 
 def render_code(section):
-    title = f'<h2>{escape(section["title"])}</h2>' if section.get('title') else ''
+    title = f'<h3>{escape(section["title"])}</h3>' if section.get('title') else ''
     code = str(section.get('code') or '').strip('\n')
     return f'<div class="prose">{title}{color_code(code, section.get("language"))}</div>'
 
@@ -103,7 +103,7 @@ def render_notebook(section, base):
     if repository:
         path = quote(f"{repository}/blob/{os.environ.get('GITHUB_REF_NAME', 'main')}/{source.relative_to(ROOT).as_posix()}")
         links += f'<p><a href="https://colab.research.google.com/github/{path}" target="_blank" rel="noopener">Colab에서 열기</a></p>'
-    return f'<section class="notebook"><h2>{title}</h2>{links}</section>'
+    return f'<section class="notebook"><h3>{title}</h3>{links}</section>'
 
 
 DATA_CODE = {
@@ -137,7 +137,7 @@ def render_data(section, base):
         code = (template or DATA_CODE_OTHER).format(
             url=f'https://raw.githubusercontent.com/{path}', name=unicodedata.normalize('NFC', source.name))
         parts.append(f'<p>Colab에서 불러오는 코드</p>{color_code(code, "python" if template else "text")}')
-    return f'<section class="prose"><h2>{title}</h2>{"".join(parts) or notice("데이터 파일이나 주소를 넣어 주세요.")}</section>'
+    return f'<section class="prose"><h3>{title}</h3>{"".join(parts) or notice("데이터 파일이나 주소를 넣어 주세요.")}</section>'
 
 
 def render_ppt(section, base):
@@ -155,7 +155,8 @@ def render_ppt(section, base):
             src = base + quote(image.relative_to(ROOT).as_posix())
             picture = f'<img src="{src}" alt="{alt}" loading="lazy">'
         text = render_text({'body': slide.get('text')}, base) if slide.get('text') else ''
-        parts.append(f'<figure class="slide">{picture}<figcaption>{text}</figcaption></figure>')
+        heading = escape(' '.join(str(slide.get('title') or '').split()), quote=True)
+        parts.append(f'<figure class="slide" data-heading="{heading}">{picture}<figcaption>{text}</figcaption></figure>')
     return download + ''.join(parts)
 
 
@@ -166,7 +167,7 @@ def render_animation(section, base):
         return notice('애니메이션 파일을 찾지 못했습니다.')
     title = escape(section.get('title') or '애니메이션', quote=True)
     src = base + quote(source.relative_to(ROOT).as_posix())
-    return (f'<figure class="animation"><h2>{title}</h2>'
+    return (f'<figure class="animation"><h3>{title}</h3>'
             f'<iframe src="{src}" title="{title}" sandbox="allow-scripts" loading="lazy"></iframe></figure>')
 
 
@@ -349,6 +350,19 @@ def load_chapters():
     return sorted(chapters, key=lambda c: (c['order'], c['slug']))
 
 
+def load_parts(book):
+    """book.yml의 부 목록을 시작 장 순서대로 읽는다. 제목에 "제1부"가 없으면 붙인다."""
+    parts = [p for p in book.get('parts') or [] if isinstance(p, dict) and isinstance(p.get('start'), (int, float))]
+    parts.sort(key=lambda p: p['start'])
+    result = []
+    for number, part in enumerate(parts, 1):
+        title = str(part.get('title') or '').strip()
+        if not re.match(r'(제\s*)?\d+\s*부', title):
+            title = f'제{number}부: {title}' if title else f'제{number}부'
+        result.append({'title': title, 'start': part['start']})
+    return result
+
+
 def number_label(chapter):
     return '' if chapter['order'] == 9999 else f"{chapter['order']:g}장"
 
@@ -357,16 +371,60 @@ def chapter_authors(chapter):
     return f'<p class="authors">작성: {escape(chapter["authors"])}</p>' if chapter['authors'] else ''
 
 
-def chapter_links(chapters, base, current=None):
-    items = ''.join(
-        f'<li><a href="{base}{quote(c["slug"])}/"{" aria-current=page" if c is current else ""}>'
-        f'<span>{number_label(c)}</span>{escape(c["title"])}</a></li>' for c in chapters)
-    return f'<ol class="toc">{items}</ol>'
+def chapter_name(chapter):
+    label = number_label(chapter)
+    return f'{label}. {chapter["title"]}' if label else chapter['title']
 
 
-def write_page(folder, title, base, book_title, body):
+def chapter_links(chapters, parts, base, current=None):
+    """장 목록을 부 제목 아래에 묶는다. 첫 부보다 앞선 장과 순서가 없는 장은 묶지 않는다."""
+    items, shown = [], None
+    for chapter in chapters:
+        part = next((p for p in reversed(parts) if p['start'] <= chapter['order'] < 9999), None)
+        if part and part is not shown:
+            items.append(f'<li class="part">{escape(part["title"])}</li>')
+            shown = part
+        mark = ' aria-current="page"' if chapter is current else ''
+        items.append(f'<li><a href="{base}{quote(chapter["slug"])}/"{mark}>{escape(chapter_name(chapter))}</a></li>')
+    return f'<ol class="toc">{"".join(items)}</ol>'
+
+
+def add_headings(html):
+    """본문의 소제목과 슬라이드 제목에 주소를 붙이고, 소제목 목차에 쓸 목록을 만든다."""
+    found = []
+
+    def mark(match):
+        if match['slide'] is not None:
+            text, level = match['slide'], 3
+            if not text or (found and found[-1][2] == text):
+                return match[0]
+            opening = '<figure class="slide"'
+        else:
+            text = re.sub(r'<[^>]+>', '', match['text']).strip()
+            level = 3 if match['level'] == '3' else 2
+            if not text:
+                return match[0]
+            opening = f'<h{level}'
+        key = f'h{len(found) + 1}'
+        found.append((level, key, text))
+        if match['slide'] is not None:
+            return f'{opening} id="{key}">'
+        return f'{opening} id="{key}">{match["text"]}</h{level}>'
+
+    html = re.sub(r'<h(?P<level>[123])>(?P<text>.*?)</h(?P=level)>|<figure class="slide" data-heading="(?P<slide>[^"]*)">',
+                  mark, html, flags=re.S)
+    return html, found
+
+
+def heading_links(headings):
+    top = min((level for level, _, _ in headings), default=2)
+    return '<ol>' + ''.join(f'<li class="depth{level - top}"><a href="#{key}">{text}</a></li>'
+                            for level, key, text in headings) + '</ol>'
+
+
+def write_page(folder, title, base, body):
     template = (HERE / 'theme' / 'page.html').read_text(encoding='utf-8')
-    values = {'title': escape(title), 'book': escape(book_title), 'base': base, 'body': body}
+    values = {'title': escape(title), 'base': base, 'body': body}
     html = re.sub(r'\{\{(\w+)\}\}', lambda m: values[m[1]], template)
     target = OUT / folder
     target.mkdir(parents=True, exist_ok=True)
@@ -384,28 +442,36 @@ def main():
             shutil.copytree(ROOT / 'files' / name, OUT / 'files' / name)
     shutil.copy(HERE / 'theme' / 'style.css', OUT)
     shutil.copy(HERE / 'theme' / 'site.js', OUT)
+    shutil.copytree(HERE / 'theme' / 'fonts', OUT / 'fonts')
 
     book = yaml.safe_load((ROOT / 'content' / 'book.yml').read_text(encoding='utf-8')) or {}
     title = str(book.get('title') or '제목 없는 책')
-    chapters = load_chapters()
+    chapters, parts = load_chapters(), load_parts(book)
     authors = f'<p class="authors">{escape(str(book["authors"]))}</p>' if book.get('authors') else ''
-    write_page('', title, '', title,
-               f'<main class="page"><h1>{escape(title)}</h1><p>{escape(str(book.get("description") or ""))}</p>{authors}'
-               f'{chapter_links(chapters, "") if chapters else notice("아직 올린 장이 없습니다.")}</main>')
+    write_page('', title, '',
+               f'<main class="cover"><h1>{escape(title)}</h1><p>{escape(str(book.get("description") or ""))}</p>{authors}'
+               f'{chapter_links(chapters, parts, "") if chapters else notice("아직 올린 장이 없습니다.")}</main>')
 
     base = '../'
     for i, chapter in enumerate(chapters):
-        links = []
-        if i > 0:
-            links.append(f'<a class="prev" href="../{quote(chapters[i - 1]["slug"])}/">이전: {escape(chapters[i - 1]["title"])}</a>')
-        if i + 1 < len(chapters):
-            links.append(f'<a class="next" href="../{quote(chapters[i + 1]["slug"])}/">다음: {escape(chapters[i + 1]["title"])}</a>')
+        before = chapters[i - 1] if i > 0 else None
+        after = chapters[i + 1] if i + 1 < len(chapters) else None
+        link = lambda c, kind, text: f'<a class="{kind}" href="../{quote(c["slug"])}/">{text}</a>' if c else ''
+        content, headings = add_headings(render_sections(chapter, base))
+        # 소제목이 하나뿐이면 목차를 띄우지 않는다.
+        outline = heading_links(headings) if len(headings) > 1 else ''
         body = (
-            f'<div class="reader"><details class="side" open><summary>목차</summary>'
-            f'<nav aria-label="목차">{chapter_links(chapters, base, chapter)}</nav></details>'
-            f'<main><p class="number">{number_label(chapter)}</p><h1>{escape(chapter["title"])}</h1>{chapter_authors(chapter)}'
-            f'{render_sections(chapter, base)}<nav class="pager" aria-label="이전 장과 다음 장">{"".join(links)}</nav></main></div>')
-        write_page(chapter['slug'], f'{chapter["title"]} | {title}', base, title, body)
+            f'<aside class="side"><a class="book" href="{base}./">{escape(title)}</a>'
+            f'<details open><summary>목차</summary><nav aria-label="목차">{chapter_links(chapters, parts, base, chapter)}</nav></details></aside>'
+            f'<div class="reader"><header class="bar">{link(before, "prev", "이전 장")}{link(after, "next", "다음 장")}</header>'
+            f'<div class="columns"><main><h1>{escape(chapter_name(chapter))}</h1>{chapter_authors(chapter)}'
+            + (f'<details class="outline-small"><summary>이 장의 내용</summary>{outline}</details>' if outline else '') +
+            f'{content}<nav class="pager" aria-label="이전 장과 다음 장">'
+            f'{link(before, "prev", "이전: " + escape(before["title"]) if before else "")}'
+            f'{link(after, "next", "다음: " + escape(after["title"]) if after else "")}</nav></main>'
+            + (f'<nav class="outline" aria-label="이 장의 내용"><p>이 장의 내용</p>{outline}</nav>' if outline else '') +
+            '</div></div>')
+        write_page(chapter['slug'], f'{chapter["title"]} | {title}', base, body)
     print('완성: _site')
 
 
