@@ -20,6 +20,12 @@ media:
     extensions: [ipynb]
     rename: false
     maxsize: 20MB
+  - name: data
+    label: 데이터 파일
+    input: files/data
+    output: /files/data
+    rename: false
+    maxsize: 20MB
   - name: slides
     label: 슬라이드 그림 (자동 생성)
     input: files/slides
@@ -54,7 +60,7 @@ components:
     default: false
   chapter_sections:
     label: 내용
-    description: PPT, 글, 코드, 실습 파일, 애니메이션을 원하는 순서로 추가합니다.
+    description: PPT, 글, 코드, 실습 파일, 데이터 파일, 애니메이션을 원하는 순서로 추가합니다.
     type: block
     list: true
     blocks:
@@ -128,6 +134,25 @@ components:
           - name: title
             label: 실습 제목
             type: string
+      - name: data
+        label: 데이터 파일
+        fields:
+          - name: title
+            label: 데이터 이름
+            type: string
+            required: true
+          - name: file
+            label: 데이터 파일
+            description: csv, xlsx, json, zip, txt 등 어떤 확장자든 20MB까지 올릴 수 있습니다. 누구나 받을 수 있으니 개인정보가 없는지 확인해 주세요.
+            type: file
+            options: { media: data }
+          - name: link
+            label: 데이터 주소 (20MB가 넘을 때)
+            description: 큰 파일은 구글 드라이브 등에 올리고 공유 주소를 붙여넣습니다.
+            type: string
+          - name: note
+            label: 설명과 출처
+            type: text
       - name: animation
         label: 애니메이션
         fields:
