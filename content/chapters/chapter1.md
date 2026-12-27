@@ -1,6 +1,7 @@
 ---
 title: 올리는 방법
 order: 0
+authors: 이창권
 draft: false
 sections:
   - body: 이 장은 사이트가 어떻게 보이는지 확인하는 **예시**입니다.
