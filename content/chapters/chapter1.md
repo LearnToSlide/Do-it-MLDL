@@ -62,6 +62,6 @@ sections:
       import pandas as pd; import numpy as np; import seaborn as sns; import
       matplotlib.pyplot as plt
     _block: code
-  - body: 이렇게 글을 작성할 수도 있습니다.
+  - body: 이렇게 코드를 작성할 수도 있습니다.
     _block: text
 ---
