@@ -37,6 +37,10 @@ components:
     type: number
     required: true
     options: { min: 0 }
+  chapter_authors:
+    label: 작성자
+    description: 이 장을 만든 사람을 적습니다. 여러 명이면 쉼표로 나눕니다. 사이트의 장 제목 아래에 나옵니다.
+    type: string
   chapter_draft:
     label: 작성 중 (사이트에서 숨기기)
     type: boolean
@@ -105,13 +109,14 @@ content:
     filename: 'chapter{order}.md'
     create: { label: 새 장 추가 }
     view:
-      fields: [order, title, draft]
+      fields: [order, title, authors, draft]
       primary: title
       sort: [order]
       default: { sort: order, order: asc }
     fields:
       - { name: title, component: chapter_title }
       - { name: order, component: chapter_order }
+      - { name: authors, component: chapter_authors }
       - { name: draft, component: chapter_draft }
       - { name: sections, component: chapter_sections }
   - name: book
