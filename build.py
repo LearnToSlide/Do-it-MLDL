@@ -105,6 +105,40 @@ def render_notebook(section, base):
     return f'<section class="notebook"><h2>{title}</h2>{links}</section>'
 
 
+DATA_CODE = {
+    '.csv': 'import pandas as pd\n\ndf = pd.read_csv("{url}")\ndf.head()',
+    '.tsv': 'import pandas as pd\n\ndf = pd.read_csv("{url}", sep="\\t")\ndf.head()',
+    '.xlsx': 'import pandas as pd\n\ndf = pd.read_excel("{url}")\ndf.head()',
+    '.parquet': 'import pandas as pd\n\ndf = pd.read_parquet("{url}")\ndf.head()',
+}
+DATA_CODE_OTHER = '!wget -q "{url}" -O "{name}"'
+
+
+def render_data(section, base):
+    """어떤 확장자든 내려받기 링크와 Colab에서 불러오는 코드를 보여 준다."""
+    title = escape(section.get('title') or '데이터 파일')
+    parts = []
+    source = find_upload(section.get('file'))
+    link = str(section.get('link') or '').strip()
+    if source:
+        parts.append(f'<p>{download_link(source, base, "데이터 내려받기")}</p>')
+    elif section.get('file'):
+        warn(f"데이터 파일을 찾지 못했습니다: {section.get('file')}")
+        parts.append(notice('데이터 파일을 찾지 못했습니다.'))
+    if re.match(r'https?://', link):
+        parts.append(f'<p><a href="{escape(link, quote=True)}" target="_blank" rel="noopener">데이터 받는 곳 열기</a></p>')
+    if section.get('note'):
+        parts.append(f'<p>{escape(str(section["note"]).strip())}</p>')
+    repository = os.environ.get('GITHUB_REPOSITORY')
+    if source and repository:
+        path = quote(f"{repository}/{os.environ.get('GITHUB_REF_NAME', 'main')}/{source.relative_to(ROOT).as_posix()}")
+        template = DATA_CODE.get(source.suffix.lower())
+        code = (template or DATA_CODE_OTHER).format(
+            url=f'https://raw.githubusercontent.com/{path}', name=unicodedata.normalize('NFC', source.name))
+        parts.append(f'<p>Colab에서 불러오는 코드</p>{color_code(code, "python" if template else "text")}')
+    return f'<section class="prose"><h2>{title}</h2>{"".join(parts) or notice("데이터 파일이나 주소를 넣어 주세요.")}</section>'
+
+
 def render_ppt(section, base):
     source = find_upload(section.get('file'))
     download = f'<p>{download_link(source, base, "PPT 내려받기")}</p>' if source else ''
@@ -147,6 +181,8 @@ def render_sections(chapter, base):
             parts.append(render_code(section))
         elif kind == 'notebook':
             parts.append(render_notebook(section, base))
+        elif kind == 'data':
+            parts.append(render_data(section, base))
         elif kind == 'animation':
             parts.append(render_animation(section, base))
     return ''.join(parts) or notice('아직 내용이 없습니다.')
@@ -339,7 +375,7 @@ def main():
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
-    for name in ('images', 'animations', 'slides', 'ppt', 'notebooks'):
+    for name in ('images', 'animations', 'slides', 'ppt', 'notebooks', 'data'):
         if (ROOT / 'files' / name).is_dir():
             shutil.copytree(ROOT / 'files' / name, OUT / 'files' / name)
     shutil.copy(ROOT / 'theme' / 'style.css', OUT)
