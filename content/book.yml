@@ -1,3 +1,22 @@
 title: Do-it-MLDL 수업자료
 description: 컴교 스터디 겸 수업자료 사이트입니다.
 authors: (가나다순) 안인균 여진우 이창권 신호균
+parts:
+  - title: 사용법
+    start: 0
+  - title: 실습 세팅하기 (머신러닝의 첫걸음)
+    start: 1
+  - title: 기초 머신러닝 모델
+    start: 3
+  - title: 인공 신경망 모델의 구조와 원리
+    start: 5
+  - title: 이미지 인식을 위한 인공 신경망 모델
+    start: 9
+  - title: 시퀀스 데이터와 자연어 처리
+    start: 12
+  - title: 트랜스포머 모델
+    start: 15
+  - title: 의사결정 트리 모델과 앙상블 모델
+    start: 19
+  - title: 강화학습
+    start: 21
