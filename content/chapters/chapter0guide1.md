@@ -49,11 +49,12 @@ sections:
       3\. 슬라이드별 설명을 쓰고 저장하면 몇 분 뒤 사이트에 슬라이드, 설명, 슬라이드, 설명 순서로 나와요.
     _block: text
   - file: /files/notebooks/노트북_01장.ipynb
-    title: 노트북01장 ipynb 파일
+    title: ipynb 파일 예시
     _block: notebook
-  - body: 이렇게 ipynb 파일을 업로드할 수도 있고
+  - body: 이렇게 ipynb 파일을 업로드할 수도 있다
     _block: text
-  - language: python
+  - title: code 예시
+    language: python
     code: >
       !pip install koreanize_matplotlib  # 그래프용 한글 폰트 설치
 
