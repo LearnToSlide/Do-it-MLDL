@@ -5,6 +5,9 @@ draft: false
 sections:
   - body: 이 장은 사이트가 어떻게 보이는지 확인하는 **예시**입니다.
     _block: text
+  - file: /files/animations/guide-1-upload.html
+    title: PPT 올리기
+    _block: animation
   - body: |-
       \[ 1단계. PPT 올리기 \]
 
@@ -22,6 +25,9 @@ sections:
 
       7\. 저장(Save)해요. 이때 슬라이드별 설명 칸은 비어 있는 것이 정상이에요. 여기서 Add item을 누르지 마세요.
     _block: text
+  - file: /files/animations/guide-2-wait.html
+    title: 깃허브 기다리기
+    _block: animation
   - body: >-
       \[ 2단계. 기다리기 \]
 
@@ -29,6 +35,9 @@ sections:
       1\. 저장하면 GitHub가 PPT를 슬라이드 그림으로 바꿔요. Actions 맨 위 항목이 노란색에서 초록색 체크가 되면 끝난
       거예요.
     _block: text
+  - file: /files/animations/guide-3-write.html
+    title: 슬라이드마다 설명 쓰기
+    _block: animation
   - body: |-
       \[ 3단계. 슬라이드마다 설명 쓰기 \]
 
