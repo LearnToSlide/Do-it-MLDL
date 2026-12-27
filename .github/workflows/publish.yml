@@ -34,20 +34,31 @@ jobs:
             git commit -qm "Move site files to the top folder"
             git push
           fi
+      - name: 맨 위에 있던 사이트 파일을 site 폴더로 정리
+        run: |
+          if [ -f build.py ] && [ -f site/build.py ]; then
+            git rm -rq --ignore-unmatch build.py requirements.txt theme animation-template.html
+            sed -i 's#/blob/main/animation-template.html#/blob/main/site/animation-template.html#g' content/chapters/*.md
+            git add content/chapters
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qm "Move site files into the site folder"
+            git push
+          fi
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - run: pip install -r requirements.txt
+      - run: pip install -r site/requirements.txt
       - name: 새 PPT가 있는지 확인
         id: ppt
-        run: echo "new=$(python build.py --has-new-ppt)" >> "$GITHUB_OUTPUT"
+        run: echo "new=$(python site/build.py --has-new-ppt)" >> "$GITHUB_OUTPUT"
       - name: PPT 변환 도구와 한글 글꼴 설치
         if: steps.ppt.outputs.new == 'true'
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libreoffice-impress poppler-utils fonts-nanum fonts-noto-cjk
       - name: 책 페이지 만들기
-        run: python build.py
+        run: python site/build.py
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
