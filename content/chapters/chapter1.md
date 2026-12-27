@@ -1,32 +1,41 @@
 ---
-title: (예시) 버블 정렬
-order: 1
+title: 올리는 방법
+order: 0
 draft: false
 sections:
-- _block: text
-  body: |
-    이 장은 사이트가 어떻게 보이는지 확인하는 **예시**입니다. Pages CMS에서 고치거나 지워도 됩니다.
-- _block: ppt
-  file: /files/ppt/sample.pptx
-  slides:
-  - image: /files/slides/34ad7a082d90dbd9/slide-1.jpg
-    title: 버블 정렬이란?
-    text: |-
-      이 설명은 PPT의 슬라이드 노트에 쓴 글입니다.
+  - body: 이 장은 사이트가 어떻게 보이는지 확인하는 **예시**입니다.
+    _block: text
+  - body: |-
+      \[ 1단계. PPT 올리기 \]
 
-      버블 정렬은 바로 옆에 있는 두 수만 비교합니다. 왼쪽 수가 더 크면 자리를 바꿉니다.
-    note: |-
-      이 설명은 PPT의 슬라이드 노트에 쓴 글입니다.
+      1\. Pages CMS에서 레포지토리(예: Do-it-MLDL)를 열어요.
 
-      버블 정렬은 바로 옆에 있는 두 수만 비교합니다. 왼쪽 수가 더 크면 자리를 바꿉니다.
-    key: 256-버블 정렬이란?
-  - image: /files/slides/34ad7a082d90dbd9/slide-2.jpg
-    title: 한 바퀴가 끝나면
-    text: 다섯 장이면 첫 바퀴에서 네 번 비교합니다. 다음 바퀴부터는 자리가 정해진 맨 뒤 카드를 빼고 비교합니다.
-    note: 다섯 장이면 첫 바퀴에서 네 번 비교합니다. 다음 바퀴부터는 자리가 정해진 맨 뒤 카드를 빼고 비교합니다.
-    key: 258-한 바퀴가 끝나면
-  converted: 34ad7a082d90dbd9
-- _block: animation
-  file: /files/animations/bubble-sort.html
-  title: 버블 정렬의 첫 바퀴
+      2\. 왼쪽 메뉴에서 장을 누르고, 오른쪽 위 새 장 추가를 눌러요.
+
+      3\. 장 제목과 순서(예: 3)를 적어요.
+
+      4\. 그 아래 내용 칸에서 Add item을 눌러요.
+
+      5\. PPT, 글, 애니메이션 버튼이 나오면 PPT를 눌러요.
+
+      6\. PPT 파일 칸의 Upload를 눌러 컴퓨터에 있는 pptx 파일을 골라요.
+
+      7\. 저장(Save)해요. 이때 슬라이드별 설명 칸은 비어 있는 것이 정상이에요. 여기서 Add item을 누르지 마세요.
+    _block: text
+  - body: >-
+      \[ 2단계. 기다리기 \]
+
+
+      1\. 저장하면 GitHub가 PPT를 슬라이드 그림으로 바꿔요. Actions 맨 위 항목이 노란색에서 초록색 체크가 되면 끝난
+      거예요.
+    _block: text
+  - body: |-
+      \[ 3단계. 슬라이드마다 설명 쓰기 \]
+
+      1\. Pages CMS에서 왼쪽 장을 다시 누르고, 새로고침(F5)해요.
+
+      2\. 방금 만든 장의 Edit를 눌러요.
+
+      3\. 슬라이드별 설명을 쓰고 저장하면 몇 분 뒤 사이트에 슬라이드, 설명, 슬라이드, 설명 순서로 나와요.
+    _block: text
 ---
