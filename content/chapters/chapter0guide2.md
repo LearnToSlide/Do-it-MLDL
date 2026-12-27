@@ -1,6 +1,7 @@
 ---
 title: 콘텐츠별 사용 방법
 order: 0.2
+authors: 이창권
 draft: false
 sections:
   - body: >-
